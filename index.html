@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wörter-Waage</title>
+<style>
+  :root {
+    --kopf: #561033; --akzent: #880e4f; --text: #212121; --grau: #757575; --linie: #e0e0e0;
+    --links: #e8710a; --rechts: #1a73e8;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--text); background: #fff; display: flex; flex-direction: column; font-size: 14px; }
+  header { height: 48px; flex: none; background: var(--kopf); color: #fff; display: flex; align-items: center; padding: 0 20px; gap: 16px; }
+  header h1 { font-size: 20px; font-weight: 400; margin: 0; }
+  header .info { margin-left: auto; font-size: 12px; opacity: .8; }
+  .haupt { flex: 1; display: flex; min-height: 0; }
+  aside { width: 300px; flex: none; overflow-y: auto; background: #fff; }
+  #linksPanel { border-right: 1px solid var(--linie); }
+  #rechtsPanel { width: 340px; border-left: 1px solid var(--linie); display: flex; flex-direction: column; }
+  .abschnitt { padding: 16px 16px 8px; border-bottom: 1px solid var(--linie); }
+  .titel { font-size: 14px; font-weight: 500; letter-spacing: .02em; text-transform: uppercase; margin: 0 0 14px; }
+  label.feld { display: block; font-size: 12px; color: var(--grau); margin-bottom: 14px; }
+  label.feld input { display: block; width: 100%; border: 0; border-bottom: 1px solid #9e9e9e; font: inherit; font-size: 15px; color: var(--text);
+                     padding: 4px 0; margin-top: 2px; background: transparent; }
+  label.feld input:focus { outline: none; border-bottom: 2px solid var(--akzent); padding-bottom: 3px; }
+  .paarzeile { display: flex; gap: 14px; }
+  .paarzeile label { flex: 1; }
+  .farbe { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+  button { font: inherit; font-size: 13px; padding: 8px 12px; border: 0; border-radius: 2px; background: #e0e0e0; color: var(--text); cursor: pointer;
+           box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  button:hover { background: #d5d5d5; }
+  button.primaer { background: var(--akzent); color: #fff; }
+  .meldung { font-size: 12px; color: #c62828; min-height: 16px; margin: -8px 0 8px; }
+  .klein { font-size: 12px; color: var(--grau); line-height: 1.45; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; font-size: 13px; }
+  .check input { accent-color: var(--akzent); width: 16px; height: 16px; }
+  #mitte { flex: 1; position: relative; min-width: 0; background: #fff; }
+  #leiste { position: absolute; top: 8px; left: 16px; display: flex; gap: 14px; font-size: 12px; color: var(--grau); z-index: 2; background: rgba(255,255,255,.85); padding: 4px 6px; }
+  #leiste b { color: var(--text); font-weight: 500; display: block; }
+  #home { position: absolute; top: 10px; right: 14px; width: 36px; height: 36px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+          display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 2; padding: 0; }
+  #karte { position: absolute; top: 56px; right: 14px; width: 230px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); z-index: 2; display: none; font-size: 13px; }
+  #karte .k1 { background: #f5f5f5; padding: 8px 12px; font-size: 15px; }
+  #karte .k2 { padding: 8px 12px; line-height: 1.6; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+  canvas.zieht { cursor: grabbing; }
+  #lade { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 5; }
+  #lade div { background: #fff; padding: 26px 40px; box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 15px; }
+  .liste { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
+  .kopfzeile, .eintrag { display: grid; grid-template-columns: 1fr 58px 58px 22px; gap: 6px; align-items: center; }
+  .kopfzeile { font-size: 12px; color: var(--grau); padding: 10px 0 6px; position: sticky; top: 0; background: #fff; }
+  .eintrag { padding: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  .eintrag .wort { color: var(--akzent); cursor: default; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eintrag .z { text-align: right; font-size: 13px; }
+  .eintrag .z.gewinnt { font-weight: 700; }
+  .eintrag .weg { background: none; box-shadow: none; padding: 0; color: var(--grau); font-size: 16px; line-height: 1; }
+  .eintrag .strich { grid-column: 1 / -1; height: 3px; margin-top: 4px; background: #eee; position: relative; }
+  .eintrag .strich span { position: absolute; top: 0; height: 3px; }
+  .eintrag .urteil { grid-column: 1 / -1; font-size: 12px; color: var(--grau); margin-top: 2px; }
+  .leer { color: var(--grau); font-size: 13px; padding: 14px 0; line-height: 1.5; }
+  #vorschlaege { position: absolute; left: 0; right: 0; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.2); z-index: 10; display: none; max-height: 260px; overflow-y: auto; }
+  #vorschlaege div { padding: 8px 12px; cursor: pointer; }
+  #vorschlaege div:hover, #vorschlaege div.aktiv { background: #f5f5f5; }
+  .suchbox { position: relative; }
+  @media (max-width: 960px) {
+    body { display: block; height: auto; }
+    .haupt { flex-direction: column; }
+    aside, #rechtsPanel { width: auto; border: 0; }
+    #mitte { height: 60vh; flex: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wörter-Waage</h1>
+  <span class="info">nach dem Vorbild des Embedding Projectors · Daten: Word2Vec 10K</span>
+</header>
+
+<div class="haupt">
+  <aside id="linksPanel">
+    <div class="abschnitt">
+      <p class="titel">Waage</p>
+      <div class="paarzeile">
+        <label class="feld"><span class="farbe" style="background:var(--links)"></span>Links
+          <input type="text" id="refL" value="man" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label class="feld"><span class="farbe" style="background:var(--rechts)"></span>Rechts
+          <input type="text" id="refR" value="woman" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      </div>
+      <div class="meldung" id="refMeldung"></div>
+      <p class="klein">Jedes Wort in der Mitte rutscht zu dem Endpunkt, dem es näher ist. Abstand wie im Embedding Projector (Kosinus): je kleiner, desto näher.</p>
+    </div>
+    <div class="abschnitt">
+      <p class="titel">Wörter in der Mitte</p>
+      <div class="suchbox">
+        <label class="feld">Wort hinzufügen (englisch)
+          <input type="text" id="neu" placeholder="z. B. captain" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <div id="vorschlaege"></div>
+      </div>
+      <div class="meldung" id="neuMeldung"></div>
+      <div class="knoepfe">
+        <button class="primaer" id="dazu">Hinzufügen</button>
+        <button id="beispiele">Beispiele</button>
+        <button id="leeren">Alle entfernen</button>
+      </div>
+      <p class="klein">Tipp: Einen Punkt in der Wolke anklicken fügt das Wort ebenfalls hinzu.</p>
+    </div>
+    <div class="abschnitt">
+      <p class="titel">Ansicht</p>
+      <label class="check"><input type="checkbox" id="wolke" checked> alle 10'000 Wörter als Punkte zeigen</label>
+      <label class="check"><input type="checkbox" id="namen"> Namen der nächsten Wörter zeigen</label>
+      <p class="klein">Links–rechts zeigt die Waage. Die Höhe hat keine Bedeutung: Sie verteilt die Wörter nur, damit man sie lesen kann. Mausrad = zoomen, ziehen = verschieben.</p>
+    </div>
+  </aside>
+
+  <div id="mitte">
+    <div id="leiste"><span>Punkte<b>10000</b></span><span>Dimension<b>200</b></span><span>Ausgewählt<b id="anzahl">0</b></span></div>
+    <button id="home" title="Ansicht zurücksetzen" aria-label="Ansicht zurücksetzen">
+      <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#333" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
+    <div id="karte"><div class="k1" id="kWort"></div><div class="k2" id="kText"></div></div>
+    <canvas id="leinwand"></canvas>
+    <div id="lade"><div id="ladeText">Lade die Wörter-Landkarte …</div></div>
+  </div>
+
+  <aside id="rechtsPanel">
+    <div class="abschnitt" style="padding-bottom:12px">
+      <p class="titel" style="margin-bottom:4px">Abstände</p>
+      <p class="klein" style="margin:0">Fett = kleinerer Abstand. Sortiert von links nach rechts.</p>
+    </div>
+    <div class="liste">
+      <div class="kopfzeile"><span>Wort</span><span style="text-align:right" id="kL">man</span><span style="text-align:right" id="kR">woman</span><span></span></div>
+      <div id="eintraege"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const D = 200;
+const BEISPIELE = ["king", "captain", "intelligent", "doctor", "children", "marriage", "pretty", "teacher", "lawyer"];
+let woerter = [], index = new Map(), V = null, N = 0;
+let ref = ["man", "woman"], mitte = [];
+let dL = null, dR = null, yWert = null, yMitte = 0, ySpanne = 1;
+let ansicht = { zoom: 1, dx: 0, dy: 0 }, hover = -1;
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = x => x.toFixed(3);
+
+async function laden() {
+  try {
+    const [txt, buf] = await Promise.all([
+      fetch("data/woerter.txt").then(r => { if (!r.ok) throw 0; return r.text(); }),
+      fetch("data/vektoren.bin").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }),
+    ]);
+    woerter = txt.split("\n"); N = woerter.length;
+    woerter.forEach((w, i) => index.set(w, i));
+    const q = new Int16Array(buf);
+    V = new Float32Array(q.length);
+    for (let i = 0; i < N; i++) {
+      let n = 0;
+      for (let k = 0; k < D; k++) { const x = q[i * D + k]; n += x * x; }
+      n = Math.sqrt(n) || 1;
+      for (let k = 0; k < D; k++) V[i * D + k] = q[i * D + k] / n;
+    }
+    hauptkomponente();
+    neuRechnen();
+    $("lade").style.display = "none";
+  } catch (e) {
+    $("ladeText").textContent = "Die Daten konnten nicht geladen werden. Bitte Seite neu laden.";
+  }
+}
+
+function hauptkomponente() {                     // erste Hauptkomponente (Potenzmethode), nur für die Höhe
+  let v = new Float32Array(D).fill(1 / Math.sqrt(D));
+  const p = new Float32Array(N);
+  for (let it = 0; it < 30; it++) {
+    for (let i = 0; i < N; i++) { let s = 0; for (let k = 0; k < D; k++) s += V[i * D + k] * v[k]; p[i] = s; }
+    const w = new Float32Array(D);
+    for (let i = 0; i < N; i++) { const s = p[i]; for (let k = 0; k < D; k++) w[k] += V[i * D + k] * s; }
+    let n = 0; for (let k = 0; k < D; k++) n += w[k] * w[k]; n = Math.sqrt(n);
+    for (let k = 0; k < D; k++) v[k] = w[k] / n;
+  }
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < N; i++) { let s = 0; for (let k = 0; k < D; k++) s += V[i * D + k] * v[k]; p[i] = s; if (s < lo) lo = s; if (s > hi) hi = s; }
+  yWert = p; yMitte = (lo + hi) / 2; ySpanne = (hi - lo) / 2 || 1;
+}
+
+function abstaendeZu(i) {
+  const d = new Float32Array(N);
+  for (let j = 0; j < N; j++) { let s = 0; for (let k = 0; k < D; k++) s += V[i * D + k] * V[j * D + k]; d[j] = 1 - s; }
+  return d;
+}
+
+function neuRechnen() {
+  dL = abstaendeZu(index.get(ref[0]));
+  dR = abstaendeZu(index.get(ref[1]));
+  $("kL").textContent = ref[0]; $("kR").textContent = ref[1];
+  zeigeListe(); zeichne();
+}
+
+// Lage auf der Waage: −1 = beim linken Wort, +1 = beim rechten Wort
+function lage(i) {
+  const spanne = dR[index.get(ref[0])];          // Abstand zwischen den beiden Endpunkten
+  return Math.max(-1.15, Math.min(1.15, (dL[i] - dR[i]) / spanne));
+}
+function urteil(i) {
+  const diff = dL[i] - dR[i];
+  if (Math.abs(diff) < 0.01) return "gleich";
+  return diff < 0 ? ref[0] : ref[1];
+}
+
+function zeigeListe() {
+  $("anzahl").textContent = mitte.length;
+  if (!mitte.length) {
+    $("eintraege").innerHTML = '<p class="leer">Noch keine Wörter. Fügen Sie links ein Wort hinzu oder klicken Sie einen Punkt in der Wolke an.</p>';
+    return;
+  }
+  const sortiert = [...mitte].sort((a, b) => lage(index.get(a)) - lage(index.get(b)));
+  $("eintraege").innerHTML = sortiert.map(w => {
+    const i = index.get(w), u = urteil(i), x = lage(i);
+    const breite = Math.min(Math.abs(x), 1) / 2 * 100;
+    const farbe = x < 0 ? "var(--links)" : "var(--rechts)";
+    const text = u === "gleich" ? "etwa gleich weit weg" : `näher bei «${esc(u)}»`;
+    return `<div class="eintrag"><span class="wort" data-w="${esc(w)}">${esc(w)}</span>
+      <span class="z ${u === ref[0] ? "gewinnt" : ""}">${fmt(dL[i])}</span><span class="z ${u === ref[1] ? "gewinnt" : ""}">${fmt(dR[i])}</span>
+      <button class="weg" data-w="${esc(w)}" title="entfernen" aria-label="${esc(w)} entfernen">×</button>
+      <div class="urteil">${text}</div>
+      <div class="strich"><span style="left:${x < 0 ? 50 - breite : 50}%;width:${breite}%;background:${farbe}"></span></div></div>`;
+  }).join("");
+  document.querySelectorAll(".eintrag .weg").forEach(b => b.onclick = () => { mitte = mitte.filter(w => w !== b.dataset.w); zeigeListe(); zeichne(); });
+  document.querySelectorAll(".eintrag .wort").forEach(s => {
+    s.onmouseenter = () => { hover = index.get(s.dataset.w); zeichne(); zeigeKarte(hover); };
+    s.onmouseleave = () => { hover = -1; zeichne(); $("karte").style.display = "none"; };
+  });
+}
+
+function hinzufuegen(roh) {
+  const w = roh.trim().toLowerCase();
+  $("vorschlaege").style.display = "none";
+  if (!w) return;
+  if (!index.has(w)) { $("neuMeldung").textContent = `«${w}» gehört nicht zu den 10'000 Wörtern.`; return; }
+  if (ref.includes(w)) { $("neuMeldung").textContent = `«${w}» ist schon ein Endpunkt.`; return; }
+  $("neuMeldung").textContent = "";
+  if (!mitte.includes(w)) mitte.push(w);
+  $("neu").value = "";
+  zeigeListe(); zeichne();
+}
+
+function setzeRef() {
+  const a = $("refL").value.trim().toLowerCase(), b = $("refR").value.trim().toLowerCase();
+  if (!index.has(a) || !index.has(b)) { $("refMeldung").textContent = "Beide Wörter müssen zu den 10'000 Wörtern gehören."; return; }
+  if (a === b) { $("refMeldung").textContent = "Links und rechts müssen verschieden sein."; return; }
+  $("refMeldung").textContent = "";
+  if (a === ref[0] && b === ref[1]) return;
+  ref = [a, b];
+  mitte = mitte.filter(w => !ref.includes(w));
+  neuRechnen();
+}
+
+// ---------- Zeichnen ----------
+const lw = $("leinwand"), ctx = lw.getContext("2d");
+let B = 0, H = 0, dpr = 1;
+function groesse() {
+  const r = $("mitte").getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
+  B = r.width; H = r.height; lw.width = B * dpr; lw.height = H * dpr; zeichne();
+}
+function bildschirm(i) {                          // Wort i → Pixel
+  const rand = 80, halb = (B - 2 * rand) / 2 / 1.15;
+  const y = (yWert[i] - yMitte) / ySpanne;
+  return [B / 2 + lage(i) * halb * ansicht.zoom + ansicht.dx, H / 2 + 20 - y * (H / 2 - 70) * ansicht.zoom + ansicht.dy];
+}
+function zeichne() {
+  if (!dL || !B) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, B, H);
+  const gewaehlt = new Set(mitte.map(w => index.get(w)));
+  const iL = index.get(ref[0]), iR = index.get(ref[1]);
+  const [xa] = bildschirm(iL), [xb] = bildschirm(iR), ya = H / 2 + 20 + ansicht.dy, xm = (xa + xb) / 2;
+  // Mittellinie und Achse
+  ctx.strokeStyle = "#bdbdbd"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(xm, 40); ctx.lineTo(xm, H - 28); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#9e9e9e"; ctx.font = "12px Roboto, Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("gleich weit", xm, H - 12);
+  const g = ctx.createLinearGradient(xa, 0, xb, 0); g.addColorStop(0, "#e8710a"); g.addColorStop(.5, "#d0d0d0"); g.addColorStop(1, "#1a73e8");
+  ctx.strokeStyle = g; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, ya); ctx.stroke();
+  // Wolke
+  if ($("wolke").checked) {
+    ctx.fillStyle = mitte.length ? "rgba(150,150,150,.22)" : "rgba(96,94,191,.30)";
+    for (let i = 0; i < N; i++) {
+      if (gewaehlt.has(i) || i === iL || i === iR) continue;
+      const [x, y] = bildschirm(i);
+      if (x < -5 || x > B + 5 || y < -5 || y > H + 5) continue;
+      ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 6.283); ctx.fill();
+    }
+  }
+  // Namen der Wörter, die einem Endpunkt am nächsten sind
+  if ($("namen").checked) {
+    const naechste = [...Array(N).keys()].filter(i => i !== iL && i !== iR && !gewaehlt.has(i) && woerter[i] !== "UNK")
+      .sort((a, b) => Math.min(dL[a], dR[a]) - Math.min(dL[b], dR[b])).slice(0, 60);
+    ctx.font = "11px Roboto, Arial, sans-serif"; ctx.textAlign = "left"; ctx.fillStyle = "#8a8a8a";
+    for (const i of naechste) { const [x, y] = bildschirm(i); ctx.fillText(woerter[i], x + 4, y + 3); }
+  }
+  // Wörter in der Mitte
+  const texte = [];
+  for (const i of gewaehlt) {
+    const [x, y] = bildschirm(i), u = urteil(i);
+    ctx.fillStyle = u === ref[0] ? "#e8710a" : u === ref[1] ? "#1a73e8" : "#757575";
+    ctx.beginPath(); ctx.arc(x, y, i === hover ? 9 : 6.5, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    texte.push([x, y, woerter[i], i === hover]);
+  }
+  ctx.textAlign = "left"; ctx.lineJoin = "round";
+  for (const [x, y, t, h] of texte) {
+    ctx.font = (h ? "bold 17px" : "15px") + " Roboto, Arial, sans-serif";
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 4; ctx.strokeText(t, x + 10, y + 5);
+    ctx.fillStyle = "#212121"; ctx.fillText(t, x + 10, y + 5);
+  }
+  // Endpunkte
+  for (const [i, farbe] of [[iL, "#e8710a"], [iR, "#1a73e8"]]) {
+    const [x] = bildschirm(i);
+    ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(x, ya, 11, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.font = "bold 20px Roboto, Arial, sans-serif"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 5; ctx.strokeText(woerter[i], x, ya - 20);
+    ctx.fillStyle = farbe; ctx.fillText(woerter[i], x, ya - 20);
+  }
+  // Punkt unter der Maus
+  if (hover >= 0 && !gewaehlt.has(hover) && hover !== iL && hover !== iR) {
+    const [x, y] = bildschirm(hover);
+    ctx.fillStyle = "#880e4f"; ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.283); ctx.fill();
+    ctx.font = "14px Roboto, Arial, sans-serif"; ctx.textAlign = "left";
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 4; ctx.strokeText(woerter[hover], x + 8, y + 4);
+    ctx.fillStyle = "#880e4f"; ctx.fillText(woerter[hover], x + 8, y + 4);
+  }
+}
+
+function zeigeKarte(i) {
+  if (i < 0) { $("karte").style.display = "none"; return; }
+  const u = urteil(i);
+  $("kWort").textContent = woerter[i];
+  $("kText").innerHTML = `Abstand zu «${esc(ref[0])}»: <b>${fmt(dL[i])}</b><br>Abstand zu «${esc(ref[1])}»: <b>${fmt(dR[i])}</b><br>` +
+    (u === "gleich" ? "etwa gleich weit weg" : `näher bei «${esc(u)}»`);
+  $("karte").style.display = "block";
+}
+
+function naechsterPunkt(mx, my) {
+  let best = -1, bd = 64;                          // höchstens 8 px entfernt
+  const gewaehlt = new Set(mitte.map(w => index.get(w)));
+  for (let i = 0; i < N; i++) {
+    if (!$("wolke").checked && !gewaehlt.has(i)) continue;
+    const [x, y] = bildschirm(i), d = (x - mx) ** 2 + (y - my) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+let ziehen = null, bewegt = false;
+lw.addEventListener("mousedown", e => { ziehen = [e.clientX, e.clientY, ansicht.dx, ansicht.dy]; bewegt = false; lw.classList.add("zieht"); });
+window.addEventListener("mouseup", e => {
+  lw.classList.remove("zieht");
+  if (ziehen && !bewegt && e.target === lw) {
+    const r = lw.getBoundingClientRect(), i = naechsterPunkt(e.clientX - r.left, e.clientY - r.top);
+    if (i >= 0 && !ref.includes(woerter[i]) && woerter[i] !== "UNK") hinzufuegen(woerter[i]);
+  }
+  ziehen = null;
+});
+lw.addEventListener("mousemove", e => {
+  const r = lw.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (ziehen) {
+    if (Math.abs(e.clientX - ziehen[0]) + Math.abs(e.clientY - ziehen[1]) > 3) bewegt = true;
+    ansicht.dx = ziehen[2] + e.clientX - ziehen[0]; ansicht.dy = ziehen[3] + e.clientY - ziehen[1]; zeichne(); return;
+  }
+  if (!dL) return;
+  const i = naechsterPunkt(mx, my);
+  if (i !== hover) { hover = i; zeichne(); zeigeKarte(i); }
+});
+lw.addEventListener("mouseleave", () => { hover = -1; zeichne(); $("karte").style.display = "none"; });
+lw.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = lw.getBoundingClientRect(), mx = e.clientX - r.left - B / 2 - ansicht.dx, my = e.clientY - r.top - H / 2 - 20 - ansicht.dy;
+  const z = Math.max(0.5, Math.min(20, ansicht.zoom * Math.exp(-e.deltaY * 0.0015))), k = z / ansicht.zoom;
+  ansicht.dx -= mx * (k - 1); ansicht.dy -= my * (k - 1); ansicht.zoom = z; zeichne();
+}, { passive: false });
+$("home").onclick = () => { ansicht = { zoom: 1, dx: 0, dy: 0 }; zeichne(); };
+
+// ---------- Eingaben ----------
+let aktiv = -1;
+$("neu").addEventListener("input", () => {
+  const t = $("neu").value.trim().toLowerCase(), box = $("vorschlaege");
+  aktiv = -1; $("neuMeldung").textContent = "";
+  if (t.length < 2 || !N) { box.style.display = "none"; return; }
+  const treffer = woerter.filter(w => w.startsWith(t) && w !== "UNK").slice(0, 8);
+  if (!treffer.length) { box.style.display = "none"; return; }
+  box.innerHTML = treffer.map(w => `<div>${esc(w)}</div>`).join("");
+  box.style.top = ($("neu").offsetTop + $("neu").offsetHeight + 2) + "px";
+  box.style.display = "block";
+  [...box.children].forEach(el => el.addEventListener("mousedown", e => { e.preventDefault(); hinzufuegen(el.textContent); }));
+});
+$("neu").addEventListener("keydown", e => {
+  const box = $("vorschlaege"), el = [...box.children];
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && box.style.display === "block") {
+    e.preventDefault(); aktiv = (aktiv + (e.key === "ArrowDown" ? 1 : -1) + el.length) % el.length;
+    el.forEach((x, i) => x.classList.toggle("aktiv", i === aktiv));
+  } else if (e.key === "Enter") {
+    hinzufuegen(aktiv >= 0 && box.style.display === "block" ? el[aktiv].textContent : $("neu").value);
+  } else if (e.key === "Escape") box.style.display = "none";
+});
+$("neu").addEventListener("blur", () => setTimeout(() => $("vorschlaege").style.display = "none", 120));
+$("dazu").onclick = () => hinzufuegen($("neu").value);
+$("beispiele").onclick = () => { BEISPIELE.forEach(w => { if (!mitte.includes(w) && !ref.includes(w) && index.has(w)) mitte.push(w); }); zeigeListe(); zeichne(); };
+$("leeren").onclick = () => { mitte = []; zeigeListe(); zeichne(); };
+for (const id of ["refL", "refR"]) {
+  $(id).addEventListener("change", setzeRef);
+  $(id).addEventListener("keydown", e => { if (e.key === "Enter") setzeRef(); });
+}
+$("wolke").onchange = zeichne; $("namen").onchange = zeichne;
+window.addEventListener("resize", groesse);
+
+groesse();
+laden();
+</script>
+</body>
+</html>

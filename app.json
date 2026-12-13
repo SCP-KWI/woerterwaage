@@ -1,0 +1,8 @@
+{
+  "name": "Wörter-Waage",
+  "description": "Liegt ein Wort auf der Wörter-Landkarte näher bei «man» oder bei «woman»? Bias messen in Word2Vec (KI L14).",
+  "icon": "⚖️",
+  "route": "https://woerterwaage.schaffner.xyz",
+  "tags": ["KWI"],
+  "tier": "static"
+}
